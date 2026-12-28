@@ -1,0 +1,1681 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>FridgeChef - Recipe Finder</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        html {
+            -webkit-text-size-adjust: 100%;
+            -webkit-tap-highlight-color: transparent;
+            background-color: #020617;
+            color: #f1f5f9;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+        }
+        body {
+            background-color: #020617;
+            color: #f1f5f9;
+            margin: 0;
+            padding-left: env(safe-area-inset-left);
+            padding-right: env(safe-area-inset-right);
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        input, select, textarea, button {
+            -webkit-appearance: none;
+            appearance: none;
+            font-family: inherit;
+        }
+        select {
+            background-image: linear-gradient(45deg, transparent 50%, #94a3b8 50%), linear-gradient(135deg, #94a3b8 50%, transparent 50%);
+            background-position: calc(100% - 14px) calc(50% + 2px), calc(100% - 9px) calc(50% + 2px);
+            background-size: 5px 5px, 5px 5px;
+            background-repeat: no-repeat;
+            padding-right: 28px;
+        }
+        .ios-safe-header {
+            padding-top: env(safe-area-inset-top);
+            background-color: rgba(15, 23, 42, 0.92);
+            border-bottom: 1px solid #1e293b;
+        }
+        .ios-modal-scroll {
+            -webkit-overflow-scrolling: touch;
+            max-height: 86dvh;
+        }
+        button, [role="button"] {
+            touch-action: manipulation;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 ios-safe-header bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-sm shadow-emerald-500/30">
+                    <i data-lucide="refrigerator" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 id="appTitle" class="text-lg font-bold tracking-tight leading-none">FridgeChef</h1>
+                    <p id="appSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Cook with what you have</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-0.5 border border-slate-200 dark:border-slate-700" role="group" aria-label="Language">
+                    <button id="langEnBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500 text-white transition-colors">EN</button>
+                    <button id="langRoBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition-colors">RO</button>
+                </div>
+                <button id="savedBtn" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-medium transition-colors">
+                    <i data-lucide="bookmark" class="w-4 h-4 text-emerald-500"></i>
+                    <span id="savedLabel">Saved</span>
+                    <span id="savedCount" class="px-1.5 py-0.5 text-xs rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">0</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8">
+        <!-- Fridge Ingredients Card -->
+        <section class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h2 id="fridgeHeading" class="text-base sm:text-lg font-semibold">What's in your fridge?</h2>
+                    <p id="fridgeSubheading" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Add ingredients or search by dish name (diacritics optional).</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <select id="dietSelect" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="any" data-i18n="dietAny">Any Diet</option>
+                        <option value="vegetarian" data-i18n="dietVeg">Vegetarian</option>
+                        <option value="vegan" data-i18n="dietVegan">Vegan</option>
+                        <option value="keto" data-i18n="dietKeto">Keto / Low-Carb</option>
+                        <option value="gluten-free" data-i18n="dietGf">Gluten-Free</option>
+                    </select>
+                    <select id="foodTypeSelect" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-base sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="all" data-i18n="typeAll">All Food Types</option>
+                        <option value="soup" data-i18n="typeSoup">Soups &amp; Ciorbe</option>
+                        <option value="pasta" data-i18n="typePasta">Pasta &amp; Noodles</option>
+                        <option value="stew" data-i18n="typeStew">Stews &amp; Mains</option>
+                        <option value="breakfast" data-i18n="typeBreakfast">Breakfast</option>
+                        <option value="salad" data-i18n="typeSalad">Salads &amp; Bowls</option>
+                        <option value="snack" data-i18n="typeSnack">Snacks &amp; Sides</option>
+                        <option value="dessert" data-i18n="typeDessert">Desserts &amp; Doughnuts</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Ingredient & Dish Search Row -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div class="flex gap-2">
+                    <input id="ingredientInput" type="text" enterkeyhint="done" autocapitalize="none" autocorrect="off" placeholder="Add an ingredient (e.g., chicken, tomato, egg)..." class="flex-1 min-w-0 px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <button id="addIngredientBtn" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold transition-colors shrink-0">Add</button>
+                </div>
+            </div>
+
+            <!-- Selected Ingredients -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <span id="selectedIngLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Selected Ingredients</span>
+                    <button id="clearIngredientsBtn" class="text-xs text-slate-500 hover:text-rose-500 transition-colors">Clear all</button>
+                </div>
+                <div id="selectedIngredients" class="flex flex-wrap gap-2 min-h-[36px]"></div>
+            </div>
+
+            <!-- Quick Picks -->
+            <div class="space-y-2">
+                <span id="quickPicksLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Quick Picks</span>
+                <div id="quickPicks" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <!-- Toppings & Herbs -->
+            <div class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <span id="toppingsLabel" class="text-xs font-semibold uppercase tracking-wider text-slate-400">Toppings, Spices &amp; Fresh Herbs</span>
+                    <button id="clearToppingsBtn" class="text-xs text-slate-500 hover:text-rose-500 transition-colors">Reset extras</button>
+                </div>
+                <div id="toppingsList" class="flex flex-wrap gap-2"></div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button id="rerollStartersBtn" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-sm font-medium transition-colors">
+                    <i data-lucide="shuffle" class="w-4 h-4 text-emerald-500"></i>
+                    <span id="rerollLabel">Reroll Starters</span>
+                </button>
+                <button id="findRecipesBtn" class="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-semibold shadow-sm shadow-emerald-500/25 transition-colors">
+                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                    <span id="findRecipesLabel">Find Recipes</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Status / Banner Message -->
+        <div id="statusBanner" class="hidden px-4 py-3 rounded-2xl text-sm font-medium border"></div>
+
+        <!-- Recipes Results -->
+        <section class="space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-3">
+                    <h3 id="resultsHeading" class="text-lg font-semibold">Starter &amp; Romanian Favorites</h3>
+                    <span id="resultsCount" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400"></span>
+                    <label class="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                        <span id="perPageLabel">Per page:</span>
+                        <select id="perPageSelect" aria-label="Recipes per page" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="6" selected>6</option>
+                            <option value="9">9</option>
+                            <option value="12">12</option>
+                            <option value="24">24</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="flex gap-2 w-full sm:w-auto sm:min-w-[340px]">
+                    <input id="dishSearchInput" type="search" enterkeyhint="search" autocapitalize="none" autocorrect="off" placeholder="Search dish name (e.g., supa de rosii, piftie, bors de cocos)..." class="flex-1 min-w-0 px-4 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <button id="searchDishBtn" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white text-sm font-semibold transition-colors shrink-0">Search</button>
+                </div>
+            </div>
+            <div id="recipesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+            <div id="paginationBar" class="flex items-center justify-center gap-2 pt-4"></div>
+        </section>
+    </main>
+
+    <!-- Recipe Detail Modal -->
+    <div id="recipeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+        <div class="bg-[#0b1020] border border-slate-800/90 rounded-3xl max-w-2xl w-full ios-modal-scroll overflow-y-auto p-6 sm:p-7 shadow-2xl space-y-5 text-slate-100">
+            <div class="flex items-start justify-between gap-4">
+                <div class="space-y-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-400/20 flex items-center justify-center text-sm" aria-hidden="true">🍳</span>
+                        <span id="modalTime" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/25"></span>
+                        <span id="modalDifficulty" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700/80"></span>
+                    </div>
+                    <h3 id="modalTitle" class="text-2xl sm:text-[26px] font-bold tracking-tight text-white leading-snug"></h3>
+                </div>
+                <button id="closeModalBtn" type="button" class="w-10 h-10 rounded-full bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700/70 flex items-center justify-center text-slate-300 transition-colors shrink-0" aria-label="Close modal">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <p id="modalSummary" class="text-sm sm:text-[15px] text-slate-300/90 leading-relaxed"></p>
+
+            <div id="modalToppingsBox" class="hidden p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 text-xs sm:text-sm text-emerald-200 space-y-1"></div>
+
+            <!-- You Have vs Pantry / Missing -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="rounded-2xl bg-[#072622]/80 border border-emerald-500/25 p-4 space-y-2.5">
+                    <div class="flex items-center gap-2 text-sm font-semibold text-emerald-400">
+                        <i data-lucide="check-circle-2" class="w-4 h-4 shrink-0"></i>
+                        <span id="modalYouHaveLabel">You Have</span>
+                    </div>
+                    <ul id="modalYouHaveList" class="space-y-1.5 text-sm text-slate-200"></ul>
+                </div>
+
+                <div class="rounded-2xl bg-[#271811]/85 border border-amber-500/25 p-4 space-y-2.5">
+                    <div class="flex items-center gap-2 text-sm font-semibold text-amber-400">
+                        <i data-lucide="shopping-bag" class="w-4 h-4 shrink-0"></i>
+                        <span id="modalMissingLabel">Pantry / Missing</span>
+                    </div>
+                    <ul id="modalMissingList" class="space-y-1.5 text-sm text-slate-200"></ul>
+                </div>
+            </div>
+
+            <!-- Step-by-Step Instructions -->
+            <div class="space-y-3 pt-1">
+                <div class="flex items-center gap-2 text-base font-semibold text-white">
+                    <i data-lucide="chef-hat" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+                    <span id="modalStepsLabel">Step-by-Step Instructions</span>
+                </div>
+                <ol id="modalSteps" class="space-y-3"></ol>
+            </div>
+
+            <!-- Footer Actions -->
+            <div class="flex items-center justify-between gap-3 pt-4 border-t border-slate-800/80">
+                <button id="toggleSaveModalBtn" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-700/80 text-slate-100 text-sm font-semibold transition-colors">
+                    <i data-lucide="bookmark" class="w-4 h-4"></i>
+                    <span id="saveModalLabel">Save Recipe</span>
+                </button>
+                <button id="doneModalBtn" type="button" class="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold transition-colors">
+                    Done
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Saved Recipes Modal -->
+    <div id="savedModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full ios-modal-scroll overflow-y-auto p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="savedModalTitle" class="text-lg font-bold">Saved Recipes</h3>
+                <button id="closeSavedModalBtn" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="savedRecipesList" class="space-y-3"></div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Normalizes text by converting to lowercase and stripping diacritics
+         * (including Romanian ă, â, î, ș, ț and general Unicode accents).
+         */
+        function normalizeText(str) {
+            if (!str) return '';
+            return str
+                .toString()
+                .toLowerCase()
+                .replace(/[ăâ]/g, 'a')
+                .replace(/î/g, 'i')
+                .replace(/[șş]/g, 's')
+                .replace(/[țţ]/g, 't')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9\s-]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        let currentLang = 'en';
+
+        const I18N = {
+            en: {
+                subtitle: 'Cook with what you have',
+                saved: 'Saved',
+                fridgeHeading: "What's in your fridge?",
+                fridgeSubheading: 'Add ingredients or search by dish name (diacritics optional).',
+                ingredientPlaceholder: 'Add an ingredient (e.g., chicken, tomato, egg)...',
+                addBtn: 'Add',
+                selectedIngredients: 'Selected Ingredients',
+                clearAll: 'Clear all',
+                noIngredients: 'No ingredients selected yet.',
+                quickPicks: 'Quick Picks',
+                toppingsLabel: 'Toppings, Spices & Fresh Herbs',
+                resetExtras: 'Reset extras',
+                rerollStarters: 'Reroll Starters',
+                findRecipes: 'Find Recipes',
+                resultsHeading: 'Starter & Romanian Favorites',
+                shuffledHeading: 'Shuffled Starter & Romanian Recipes',
+                dishPlaceholder: 'Search dish name (e.g., supa de rosii, piftie, bors de cocos)...',
+                searchBtn: 'Search',
+                perPageLabel: 'Per page:',
+                viewRecipe: 'View Recipe',
+                servingsLabel: 'Servings',
+                totalTimeLabel: 'Total Time',
+                chefTipLabel: 'Chef Tip',
+                youHave: 'You Have',
+                missing: 'Pantry / Missing',
+                stepsLabel: 'Step-by-Step Instructions',
+                saveRecipe: 'Save Recipe',
+                savedStatus: 'Saved',
+                doneBtn: 'Done',
+                savedModalTitle: 'Saved Recipes',
+                noSavedRecipes: 'No saved recipes yet.',
+                openBtn: 'Open',
+                removeBtn: 'Remove',
+                appliedToppings: 'Applied Toppings & Herbs:',
+                noMatchIng: 'No matching ingredients selected yet',
+                allIncluded: 'Everything needed is in your selection',
+                noFilterMatch: 'No recipes match your current filters.',
+                tryClearFilters: 'Try clearing a diet/food type filter or searching again.',
+                needIngredientBanner: 'Add at least one ingredient or pick one from Quick Picks first.',
+                searchingSources: 'Searching recipe sources...',
+                noExternalMatch: 'No external matches found for those exact ingredients; showing starter recipes.',
+                recipesForPrefix: 'Recipes for:',
+                emptyDishQuery: 'Type a dish name to search (special characters not required).',
+                searchingDishes: 'Searching dishes across sources...',
+                searchResultsFor: 'Search results for',
+                noDishMatch: 'Try another name or clear filters.',
+                recipeWord: 'recipe',
+                recipesWord: 'recipes',
+                dietAny: 'Any Diet',
+                dietVeg: 'Vegetarian',
+                dietVegan: 'Vegan',
+                dietKeto: 'Keto / Low-Carb',
+                dietGf: 'Gluten-Free',
+                typeAll: 'All Food Types',
+                typeSoup: 'Soups & Ciorbe',
+                typePasta: 'Pasta & Noodles',
+                typeStew: 'Stews & Mains',
+                typeBreakfast: 'Breakfast',
+                typeSalad: 'Salads & Bowls',
+                typeSnack: 'Snacks & Sides',
+                typeDessert: 'Desserts & Doughnuts',
+                defaultServingsMain: '4–6 servings',
+                defaultServingsDessert: '6 servings',
+                defaultServingsRegular: '3–4 servings'
+            },
+            ro: {
+                subtitle: 'Gătește cu ce ai în frigider',
+                saved: 'Salvate',
+                fridgeHeading: 'Ce ai în frigider?',
+                fridgeSubheading: 'Adaugă ingrediente sau caută după numele preparatului (fără diacritice obligatoriu).',
+                ingredientPlaceholder: 'Adaugă un ingredient (ex.: pui, roșii, ou)...',
+                addBtn: 'Adaugă',
+                selectedIngredients: 'Ingrediente selectate',
+                clearAll: 'Șterge tot',
+                noIngredients: 'Nu ai selectat încă niciun ingredient.',
+                quickPicks: 'Alegeri rapide',
+                toppingsLabel: 'Toppinguri, condimente și verdeață',
+                resetExtras: 'Resetează extra',
+                rerollStarters: 'Amestecă rețetele de start',
+                findRecipes: 'Găsește rețete',
+                resultsHeading: 'Rețete de start și favorite românești',
+                shuffledHeading: 'Rețete de start amestecate',
+                dishPlaceholder: 'Caută după nume (ex.: supa de rosii, piftie, bors de cocos)...',
+                searchBtn: 'Caută',
+                perPageLabel: 'Pe pagină:',
+                viewRecipe: 'Vezi rețeta',
+                servingsLabel: 'Porții',
+                totalTimeLabel: 'Timp total',
+                chefTipLabel: 'Sfatul bucătarului',
+                youHave: 'Ai deja',
+                missing: 'Din cămară / Lipsă',
+                stepsLabel: 'Pași de preparare',
+                saveRecipe: 'Salvează rețeta',
+                savedStatus: 'Salvată',
+                doneBtn: 'Gata',
+                savedModalTitle: 'Rețete salvate',
+                noSavedRecipes: 'Nu ai încă rețete salvate.',
+                openBtn: 'Deschide',
+                removeBtn: 'Șterge',
+                appliedToppings: 'Toppinguri și verdeață aplicate:',
+                noMatchIng: 'Niciun ingredient selectat nu se potrivește încă',
+                allIncluded: 'Ai deja tot ce este necesar în selecție',
+                noFilterMatch: 'Nicio rețetă nu se potrivește filtrelor actuale.',
+                tryClearFilters: 'Încearcă să schimbi dieta/tipul de mâncare sau să cauți din nou.',
+                needIngredientBanner: 'Adaugă cel puțin un ingredient sau alege unul din Alegeri rapide.',
+                searchingSources: 'Se caută rețete...',
+                noExternalMatch: 'Nu s-au găsit potriviri externe exacte; afișăm rețetele de start.',
+                recipesForPrefix: 'Rețete pentru:',
+                emptyDishQuery: 'Scrie numele unui preparat pentru a căuta.',
+                searchingDishes: 'Se caută preparate...',
+                searchResultsFor: 'Rezultate pentru',
+                noDishMatch: 'Încearcă alt nume sau resetează filtrele.',
+                recipeWord: 'rețetă',
+                recipesWord: 'rețete',
+                dietAny: 'Orice dietă',
+                dietVeg: 'Vegetarian',
+                dietVegan: 'Vegan',
+                dietKeto: 'Keto / Low-Carb',
+                dietGf: 'Fără gluten',
+                typeAll: 'Toate tipurile',
+                typeSoup: 'Supe și ciorbe',
+                typePasta: 'Paste și tăiței',
+                typeStew: 'Tocănițe și fel principal',
+                typeBreakfast: 'Mic dejun',
+                typeSalad: 'Salate și bowl-uri',
+                typeSnack: 'Gustări și garnituri',
+                typeDessert: 'Deserturi și papanași',
+                defaultServingsMain: '4–6 porții',
+                defaultServingsDessert: '6 porții',
+                defaultServingsRegular: '3–4 porții'
+            }
+        };
+
+        function t(key) {
+            return (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || key;
+        }
+
+        const QUICK_PICKS = [
+            { en: 'chicken', ro: 'pui' },
+            { en: 'tomato', ro: 'roșii' },
+            { en: 'egg', ro: 'ou' },
+            { en: 'potato', ro: 'cartofi' },
+            { en: 'onion', ro: 'ceapă' },
+            { en: 'garlic', ro: 'usturoi' },
+            { en: 'cheese', ro: 'brânză' },
+            { en: 'milk', ro: 'lapte' },
+            { en: 'rice', ro: 'orez' },
+            { en: 'carrot', ro: 'morcov' },
+            { en: 'bell pepper', ro: 'ardei gras' },
+            { en: 'mushroom', ro: 'ciuperci' },
+            { en: 'beef', ro: 'vită' },
+            { en: 'pork', ro: 'porc' },
+            { en: 'sausage', ro: 'cârnați' },
+            { en: 'cucumber', ro: 'castravete' },
+            { en: 'spinach', ro: 'spanac' },
+            { en: 'zucchini', ro: 'dovlecel' },
+            { en: 'cabbage', ro: 'varză' },
+            { en: 'beans', ro: 'fasole' },
+            { en: 'corn', ro: 'porumb' },
+            { en: 'flour', ro: 'făină' },
+            { en: 'butter', ro: 'unt' },
+            { en: 'yogurt', ro: 'iaurt' }
+        ];
+
+        const TOPPING_OPTIONS = [
+            { id: 'black_pepper', labelEn: 'Black Pepper', labelRo: 'Piper negru', ingredientEn: 'Freshly cracked black pepper', ingredientRo: 'Piper negru proaspăt măcinat', stepEn: 'Season generously with freshly cracked black pepper before serving.', stepRo: 'Condimentează din belșug cu piper negru proaspăt măcinat înainte de servire.' },
+            { id: 'ketchup', labelEn: 'Ketchup', labelRo: 'Ketchup', ingredientEn: 'Tomato ketchup (to taste)', ingredientRo: 'Ketchup de roșii (după gust)', stepEn: 'Serve with a side or drizzle of tomato ketchup if desired.', stepRo: 'Servește alături sau stropește cu ketchup de roșii dacă dorești.' },
+            { id: 'extra_garlic', labelEn: 'Extra Garlic', labelRo: 'Usturoi în plus', ingredientEn: '2 extra cloves garlic, finely minced', ingredientRo: '2 căței de usturoi în plus, tocați fin', stepEn: 'Stir in extra minced garlic near the end of cooking for a punchier aroma.', stepRo: 'Adaugă usturoiul tocat fin spre finalul gătirii pentru o aromă mai intensă.' },
+            { id: 'chili_spice', labelEn: 'Hot Sauce / Chili', labelRo: 'Ardei iute / Sos iute', ingredientEn: 'Chili flakes or hot sauce', stepEn: 'Finish with chili flakes or a dash of hot sauce for heat.', stepRo: 'Finalizează cu fulgi de chili sau un strop de sos iute.' },
+            { id: 'smoked_paprika', labelEn: 'Smoked Paprika', labelRo: 'Boia afumată', ingredientEn: '1 tsp smoked paprika', stepEn: 'Dust with smoked paprika for warm, smoky depth.', stepRo: 'Presară boia afumată pentru o aromă caldă, ușor afumată.' },
+            { id: 'extra_cheese', labelEn: 'Grated Cheese', labelRo: 'Cașcaval / Brânză rasă', ingredientEn: 'Extra grated cheese (cheddar, mozzarella, or parmesan)', stepEn: 'Top with extra grated cheese so it melts lightly over the dish.', stepRo: 'Presară brânză rasă deasupra ca să se topească ușor.' },
+            { id: 'sour_cream', labelEn: 'Sour Cream', labelRo: 'Smântână', ingredientEn: 'Dollop of sour cream', stepEn: 'Spoon sour cream on top right before serving.', stepRo: 'Adaugă o lingură de smântână chiar înainte de servire.' },
+            { id: 'fresh_dill', labelEn: 'Fresh Dill', labelRo: 'Mărar proaspăt', ingredientEn: 'Handful of fresh dill, chopped', stepEn: 'Scatter freshly chopped dill over the dish just before serving.', stepRo: 'Presară mărar proaspăt tocat chiar înainte de servire.' },
+            { id: 'fresh_parsley', labelEn: 'Fresh Parsley', labelRo: 'Pătrunjel proaspăt', ingredientEn: 'Handful of fresh flat-leaf parsley, chopped', stepEn: 'Garnish with fresh chopped parsley for a bright herbal lift.', stepRo: 'Decorează cu pătrunjel proaspăt tocat pentru prospețime.' },
+            { id: 'lovage', labelEn: 'Lovage', labelRo: 'Leuștean', ingredientEn: 'Fresh lovage leaves, chopped', stepEn: 'Stir in chopped fresh lovage right off the heat for a savory herbal aroma.', stepRo: 'Încorporează leușteanul tocat imediat ce iei vasul de pe foc.' },
+            { id: 'fresh_cilantro', labelEn: 'Fresh Cilantro', labelRo: 'Coriandru proaspăt', ingredientEn: 'Fresh cilantro leaves, chopped', stepEn: 'Sprinkle fresh cilantro on top right before serving.', stepRo: 'Presară frunze de coriandru proaspăt chiar înainte de servire.' },
+            { id: 'fresh_basil', labelEn: 'Fresh Basil', labelRo: 'Busuioc proaspăt', ingredientEn: 'Fresh basil leaves, torn', stepEn: 'Top with torn fresh basil leaves just prior to serving.', stepRo: 'Adaugă frunze de busuioc proaspăt rupte înainte de servire.' },
+            { id: 'thyme_rosemary', labelEn: 'Thyme & Rosemary', labelRo: 'Cimbru și rozmarin', ingredientEn: 'Fresh thyme and rosemary sprigs/leaves', stepEn: 'Infuse with fresh thyme and rosemary during cooking for woodsy fragrance.', stepRo: 'Infuzează cu cimbru și rozmarin în timpul gătirii pentru aromă.' },
+            { id: 'green_onions', labelEn: 'Green Onions / Scallions', labelRo: 'Ceapă verde', ingredientEn: '2 green onions (scallions), sliced', stepEn: 'Scatter sliced green onions over the top for crunch and mild onion bite.', stepRo: 'Presară ceapă verde tăiată rondele deasupra.' },
+            { id: 'fresh_mint', labelEn: 'Fresh Mint', labelRo: 'Mentă proaspătă', ingredientEn: 'Fresh mint leaves, finely chopped', stepEn: 'Finish with finely chopped fresh mint for a refreshing note.', stepRo: 'Finalizează cu mentă proaspătă tocată fin.' }
+        ];
+
+        function getToppingLabel(top) {
+            return currentLang === 'ro' ? top.labelRo : top.labelEn;
+        }
+
+        function getToppingIngredient(top) {
+            return currentLang === 'ro' ? top.ingredientRo : top.ingredientEn;
+        }
+
+        function getToppingStep(top) {
+            return currentLang === 'ro' ? top.stepRo : top.stepEn;
+        }
+
+        const STARTER_RECIPES = [
+            {
+                id: 'starter-supa-de-rosii',
+                title: 'Creamy Tomato Soup',
+                titleRo: 'Supă cremă de roșii',
+                source: 'Starter Cookbook',
+                cookTime: '45 mins',
+                foodType: 'soup',
+                diets: ['vegetarian', 'vegan', 'gluten-free'],
+                summary: 'Comforting tomato soup simmered with sweet peppers, onion, and optional pasta or rice.',
+                summaryRo: 'Supă reconfortantă de roșii fiartă cu ardei dulce, ceapă și opțional orez sau paste.',
+                ingredients: ['6 ripe tomatoes (or 1 can crushed tomatoes)', '1 onion', '1 carrot', '1 bell pepper', '2 tbsp oil', '1.2 L vegetable or chicken broth', 'Salt, pinch of sugar, optional rice or small pasta'],
+                ingredientsRo: ['6 roșii coapte (sau 1 conservă roșii pasate)', '1 ceapă', '1 morcov', '1 ardei gras', '2 linguri ulei', '1.2 L supă de legume sau pui', 'Sare, un praf de zahăr, opțional orez sau paste mici'],
+                steps: [
+                    'Saute diced onion, grated carrot, and chopped bell pepper in oil until softened.',
+                    'Add chopped tomatoes and simmer for 10 minutes, then pour in broth.',
+                    'Simmer 20 minutes, blend or pass through a sieve if desired, season with salt and a pinch of sugar, and add rice or pasta until tender.'
+                ],
+                stepsRo: [
+                    'Călește ceapa tocată, morcovul ras și ardeiul în ulei până se înmoaie.',
+                    'Adaugă roșiile tocate și lasă la fiert 10 minute, apoi toarnă supa de bază.',
+                    'Fierbe 20 de minute, pasează dacă dorești, potrivește de sare și un praf de zahăr și adaugă orezul sau pastele până se înmoaie.'
+                ]
+            },
+            {
+                id: 'starter-piftie',
+                title: 'Savory Meat Aspic',
+                titleRo: 'Piftie / Răcituri',
+                source: 'Starter Cookbook',
+                cookTime: '3 hrs 30 mins (plus chill)',
+                foodType: 'stew',
+                diets: ['gluten-free', 'keto'],
+                summary: 'Traditional chilled meat aspic set in natural gelatinous stock infused with garlic.',
+                summaryRo: 'Răcituri tradiționale din carne fiartă încet în zeamă gelatinos-aromata cu usturoi.',
+                ingredients: ['1 kg pork trotters, hock, or chicken parts', '1 onion', '1 carrot', '1 celery root piece', '4-6 cloves garlic', 'Salt, whole peppercorns, bay leaf', '2.5 L cold water'],
+                ingredientsRo: ['1 kg picioare de porc, ciolan sau carne de pui', '1 ceapă', '1 morcov', '1 bucată rădăcină de țelină', '4-6 căței de usturoi', 'Sare, piper boabe, foaie de dafin', '2.5 L apă rece'],
+                steps: [
+                    'Place meat, whole onion, carrot, celery, bay leaf, and peppercorns in a pot with cold water and skim foam gently as it comes to a simmer.',
+                    'Cook slowly on low heat for 2.5 to 3.5 hours until meat is tender and liquid reduces slightly.',
+                    'Crush garlic with a pinch of salt and stir into the strained broth; divide shredded meat into bowls, pour broth over, and chill until set.'
+                ],
+                stepsRo: [
+                    'Pune carnea, ceapa întreagă, morcovul, țelina, foaia de dafin și piperul în apă rece și spumează la începutul fierberii.',
+                    'Fierbe la foc mic 2,5–3,5 ore până când carnea se desprinde ușor și zeama scade moderat.',
+                    'Pisează usturoiul cu sare și amestecă în zeama strecurată; împarte carnea în boluri, toarnă zeama și dă la rece până se încheagă.'
+                ]
+            },
+            {
+                id: 'starter-bors-de-cocos',
+                title: 'Sour Rooster & Vegetable Soup',
+                titleRo: 'Borș de cocoș cu legume',
+                source: 'Starter Cookbook',
+                cookTime: '1 hr 20 mins',
+                foodType: 'soup',
+                diets: ['gluten-free'],
+                summary: 'Hearty sour soup made with rich rooster broth, garden vegetables, and tangy fermented bran broth.',
+                summaryRo: 'Borș gustos din carne de cocoș, legume de grădină și borș acru.',
+                ingredients: ['1 rooster (or rich bone-in chicken pieces)', '1 onion', '2 carrots', '1 parsnip', '1 potato', '1/2 small cabbage or green beans', '300-500 ml sour fermented bran broth (or lemon juice to taste)', 'Salt, pepper'],
+                ingredientsRo: ['1 cocoș (sau bucăți de pui cu os)', '1 ceapă', '2 morcovi', '1 păstârnac', '1 cartof', '1/2 varză mică sau fasole verde', '300-500 ml borș acru (sau zeamă de lămâie după gust)', 'Sare, piper'],
+                steps: [
+                    'Simmer the rooster pieces in water with salt until tender, skimming foam along the way.',
+                    'Add diced onion, carrots, parsnip, potato, and chopped vegetables and cook until tender.',
+                    'Stir in sour fermented bran broth to achieve your preferred tanginess, simmer 5 more minutes, and adjust seasoning.'
+                ],
+                stepsRo: [
+                    'Fierbe bucățile de carne în apă cu sare și spumează până devin fragede.',
+                    'Adaugă ceapa, morcovii, păstârnacul, cartoful și legumele tocate și fierbe până se înmoaie.',
+                    'Toarnă borșul acru după gust, mai lasă 5 minute la fiert și potrivește condimentele.'
+                ]
+            },
+            {
+                id: 'starter-ciorba-de-burta',
+                title: 'Creamy Garlic Tripe Soup',
+                titleRo: 'Ciorbă de burtă',
+                source: 'Starter Cookbook',
+                cookTime: '1 hr 15 mins',
+                foodType: 'soup',
+                diets: ['gluten-free', 'keto'],
+                summary: 'Rich and creamy tripe soup brightened with garlic, vinegar, and egg-yolk cream liaison.',
+                summaryRo: 'Ciorbă de burtă cremoasă și aromată cu usturoi, oțet și gălbenușuri cu smântână.',
+                ingredients: ['800 g pre-boiled beef tripe strips', '1 beef marrow bone', '1 carrot', '1 onion', '2 egg yolks', '150 ml sour cream', '3 cloves garlic', 'Vinegar and salt to taste'],
+                ingredientsRo: ['800 g burtă de vită prefiartă tăiată fâșii', '1 os de vită cu măduvă', '1 morcov', '1 ceapă', '2 gălbenușuri', '150 ml smântână', '3 căței de usturoi', 'Oțet și sare după gust'],
+                steps: [
+                    'Simmer marrow bone, carrot, and onion to build a flavorful stock, then add tripe strips and simmer gently.',
+                    'Whisk egg yolks with sour cream and temper with a ladle of warm broth before stirring off high heat.',
+                    'Season with crushed garlic, salt, and vinegar to taste.'
+                ],
+                stepsRo: [
+                    'Fierbe osul de vită cu morcovul și ceapa pentru gust, apoi adaugă fâșiile de burtă și fierbe domol.',
+                    'Amestecă gălbenușurile cu smântâna, temperează cu supă caldă și încorporează la foc mic.',
+                    'Potrivește de usturoi pisat, sare și oțet după gust.'
+                ]
+            },
+            {
+                id: 'starter-ciorba-radauteana',
+                title: 'Creamy Lemon & Garlic Chicken Soup',
+                titleRo: 'Ciorbă rădăuțeană',
+                source: 'Starter Cookbook',
+                cookTime: '55 mins',
+                foodType: 'soup',
+                diets: ['gluten-free'],
+                summary: 'Silky, tangy chicken soup with shredded poultry, root vegetables, garlic, and sour cream.',
+                summaryRo: 'Ciorbă rădăuțeană fină din carne de pui, rădăcinoase, usturoi, smântână și oțet/lămâie.',
+                ingredients: ['500 g chicken breast or thigh', '1 carrot', '1 onion', '1 celery piece', '2 egg yolks', '150 ml sour cream', '3 cloves garlic', '2 tbsp vinegar or lemon juice'],
+                ingredientsRo: ['500 g piept sau pulpă de pui', '1 morcov', '1 ceapă', '1 bucată țelină', '2 gălbenușuri', '150 ml smântână', '3 căței de usturoi', '2 linguri oțet sau zeamă de lămâie'],
+                steps: [
+                    'Poach chicken with carrot, onion, and celery until cooked through; remove chicken and shred.',
+                    'Strain broth, return shredded chicken, and temper egg yolks mixed with sour cream.',
+                    'Add crushed garlic and vinegar or lemon juice to taste before serving.'
+                ],
+                stepsRo: [
+                    'Fierbe carnea de pui cu morcovul, ceapa și țelina, apoi scoate carnea și mărunțește-o.',
+                    'Strecoară supa, adaugă carnea mărunțită și încorporează gălbenușurile frecate cu smântână.',
+                    'Adaugă usturoiul pisat și oțetul sau zeama de lămâie înainte de servire.'
+                ]
+            },
+            {
+                id: 'starter-mamaliga',
+                title: 'Creamy Cornmeal Polenta with Cheese',
+                titleRo: 'Mămăligă cremoasă cu brânză și smântână',
+                source: 'Starter Cookbook',
+                cookTime: '30 mins',
+                foodType: 'breakfast',
+                diets: ['vegetarian', 'gluten-free'],
+                summary: 'Creamy golden cornmeal polenta served warm with crumbly cheese and sour cream.',
+                summaryRo: 'Mămăligă caldă din mălai servită cu brânză frământată/telemea și smântână.',
+                ingredients: ['250 g yellow cornmeal', '900 ml water', '1 tsp salt', '1 tbsp butter', '150 g crumbly sheep or feta cheese', '100 ml sour cream'],
+                ingredientsRo: ['250 g mălai', '900 ml apă', '1 linguriță sare', '1 lingură unt', '150 g brânză de burduf sau telemea', '100 ml smântână'],
+                steps: [
+                    'Bring salted water and butter to a gentle boil, then slowly whisk/stir in cornmeal to avoid lumps.',
+                    'Cook over low heat for 20-25 minutes, stirring frequently until thick and smooth.',
+                    'Turn out onto a plate or bowl and serve topped with crumbled cheese and sour cream.'
+                ],
+                stepsRo: [
+                    'Pune apa cu sare și untul la fiert și toarnă mălaiul în ploaie, amestecând continuu.',
+                    'Fierbe la foc mic 20–25 de minute, amestecând des până devine cremoasă.',
+                    'Servește caldă cu brânză și smântână.'
+                ]
+            },
+            {
+                id: 'starter-papanasi',
+                title: 'Sweet Farmer Cheese Doughnuts',
+                titleRo: 'Papanași cu smântână și dulceață',
+                source: 'Starter Cookbook',
+                cookTime: '40 mins',
+                foodType: 'dessert',
+                diets: ['vegetarian'],
+                summary: 'Soft sweet cheese doughnuts topped with sour cream and tart fruit jam.',
+                summaryRo: 'Papanași pufoși din brânză dulce, serviți cu smântână și dulceață de fructe.',
+                ingredients: ['300 g sweet farmer cheese', '1 egg', '120-150 g flour', '1 tbsp sugar', '1/2 tsp baking powder', 'Vanilla or lemon zest', 'Sour cream and fruit jam for serving'],
+                ingredientsRo: ['300 g brânză dulce de vaci', '1 ou', '120-150 g făină', '1 lingură zahăr', '1/2 linguriță praf de copt', 'Vanilie sau coajă de lămâie', 'Smântână și dulceață pentru servire'],
+                steps: [
+                    'Mix sweet cheese, egg, sugar, vanilla/lemon zest, flour, and baking powder into a soft dough.',
+                    'Shape rings and small center balls, then fry in hot oil until golden brown on both sides.',
+                    'Drain briefly and serve warm with sour cream and berry or sour cherry jam.'
+                ],
+                stepsRo: [
+                    'Amestecă brânza dulce cu oul, zahărul, aroma, făina și praful de copt până obții un aluat moale.',
+                    'Formează inelele și bilele și prăjește-le în ulei încins până se rumenesc frumos.',
+                    'Scoate pe șervețel absorbant și servește calzi cu smântână și dulceață.'
+                ]
+            },
+            {
+                id: 'starter-tochitura',
+                title: 'Skillet Pork & Smoked Sausage Stew',
+                titleRo: 'Tochitură de porc cu cârnați afumați',
+                source: 'Starter Cookbook',
+                cookTime: '50 mins',
+                foodType: 'stew',
+                diets: ['gluten-free'],
+                summary: 'Savory pan-seared pork and sausage stew cooked in a rich tomato-garlic sauce.',
+                summaryRo: 'Tochitură rumenească din carne de porc și cârnați afumați în sos de roșii și usturoi.',
+                ingredients: ['500 g pork shoulder cubed', '150 g smoked sausage sliced', '3 cloves garlic', '200 ml tomato passata or crushed tomatoes', '2 tbsp oil', 'Salt, pepper, thyme'],
+                ingredientsRo: ['500 g carne de porc cuburi', '150 g cârnați afumați felii', '3 căței de usturoi', '200 ml suc sau pastă de roșii', '2 linguri ulei', 'Sare, piper, cimbru'],
+                steps: [
+                    'Sear cubed pork in oil until browned, then add sliced sausage and cook until crisp at the edges.',
+                    'Stir in crushed garlic and tomato passata with a splash of water or stock.',
+                    'Simmer gently until tender and saucy; serve hot.'
+                ],
+                stepsRo: [
+                    'Rumenește cuburile de porc în ulei, apoi adaugă feliile de cârnați.',
+                    'Adaugă usturoiul pisat, sucul de roșii și puțină apă sau supă.',
+                    'Fierbe la foc mic până se frăgezește carnea și scade sosul; servește fierbinte.'
+                ]
+            },
+            {
+                id: 'starter-garlic-butter-egg-fried-rice',
+                title: 'Garlic Butter Egg Fried Rice',
+                titleRo: 'Orez prăjit cu ou, usturoi și unt',
+                source: 'Starter Cookbook',
+                cookTime: '15 mins',
+                foodType: 'breakfast',
+                diets: ['vegetarian'],
+                summary: 'Quick savory skillet rice tossed with butter, fragrant garlic, and tender scrambled eggs.',
+                summaryRo: 'Orez rapid la tigaie cu unt, usturoi aromat și ouă bătute.',
+                ingredients: ['2 cups cooked rice (preferably day-old)', '2 eggs', '2 tbsp butter', '3 cloves garlic, minced', '2 green onions, chopped', 'Salt, pepper, splash of soy sauce'],
+                ingredientsRo: ['2 căni orez fiert (ideal de ieri)', '2 ouă', '2 linguri unt', '3 căței de usturoi tocați', '2 fire ceapă verde', 'Sare, piper, un strop sos de soia'],
+                steps: [
+                    'Melt butter in a wide skillet over medium heat and sauté minced garlic for 30 seconds until fragrant.',
+                    'Push garlic to one side, pour in beaten eggs, and scramble until softly set.',
+                    'Add cooked rice, season with salt, pepper, and a splash of soy sauce, toss for 3–4 minutes, and top with green onions.'
+                ],
+                stepsRo: [
+                    'Topește untul într-o tigaie largă la foc mediu și călește usturoiul 30 de secunde.',
+                    'Trage usturoiul pe o parte, toarnă ouăle bătute și amestecă până se leagă.',
+                    'Adaugă orezul fiert, sare, piper și puțin sos de soia, amestecă 3–4 minute și presară ceapă verde.'
+                ]
+            },
+            {
+                id: 'starter-creamy-chicken-mushroom-pasta',
+                title: 'Creamy Chicken & Mushroom Pasta',
+                titleRo: 'Paste cremoase cu pui și ciuperci',
+                source: 'Starter Cookbook',
+                cookTime: '25 mins',
+                foodType: 'pasta',
+                diets: [],
+                summary: 'Tender pan-seared chicken and sliced mushrooms in a rich garlic-cream pasta sauce.',
+                summaryRo: 'Piept de pui rumenit și ciuperci într-un sos cremos cu usturoi pentru paste.',
+                ingredients: ['300 g pasta (penne or fusilli)', '250 g chicken breast, diced', '200 g mushrooms, sliced', '2 cloves garlic', '150 ml cooking cream or sour cream', '1 tbsp oil or butter', 'Salt, black pepper, grated cheese'],
+                ingredientsRo: ['300 g paste (penne sau fusilli)', '250 g piept de pui cuburi', '200 g ciuperci felii', '2 căței de usturoi', '150 ml smântână de gătit', '1 lingură ulei sau unt', 'Sare, piper negru, brânză rasă'],
+                steps: [
+                    'Boil pasta in salted water until al dente, reserving a little pasta water before draining.',
+                    'Sear diced chicken in oil or butter until golden, then add sliced mushrooms and garlic until browned.',
+                    'Stir in cream and a splash of pasta water, simmer 2–3 minutes, toss in drained pasta, and season with salt, pepper, and cheese.'
+                ],
+                stepsRo: [
+                    'Fierbe pastele în apă cu sare al dente și păstrează puțină apă de la fierbere.',
+                    'Rumenește cuburile de pui în ulei sau unt, apoi adaugă ciupercile și usturoiul.',
+                    'Toarnă smântâna și puțină apă de la paste, lasă 2–3 minute la foc mic, amestecă pastele și condimentează.'
+                ]
+            },
+            {
+                id: 'starter-crispy-potato-cheddar-frittata',
+                title: 'Crispy Potato & Cheese Frittata',
+                titleRo: 'Frittata cu cartofi și brânză',
+                source: 'Starter Cookbook',
+                cookTime: '25 mins',
+                foodType: 'breakfast',
+                diets: ['vegetarian', 'gluten-free'],
+                summary: 'Golden oven- or skillet-baked egg frittata packed with tender potatoes and melted cheese.',
+                summaryRo: 'Frittata aurie cu ouă, cartofi moi și brânză topită.',
+                ingredients: ['4 eggs', '2 medium potatoes, thinly sliced or diced', '100 g grated cheese', '1/2 small onion, diced', '1 tbsp olive oil', 'Salt and black pepper'],
+                ingredientsRo: ['4 ouă', '2 cartofi medii tăiați subțire sau cuburi', '100 g brânză rasă', '1/2 ceapă mică tocată', '1 lingură ulei de măsline', 'Sare și piper negru'],
+                steps: [
+                    'Cook potato slices and diced onion in olive oil over medium heat until tender and lightly golden.',
+                    'Whisk eggs with salt, pepper, and half the grated cheese, then pour evenly over the potatoes.',
+                    'Top with remaining cheese, cover or bake until set and golden on top, then slice and serve.'
+                ],
+                stepsRo: [
+                    'Gătește feliile de cartofi și ceapa în ulei de măsline până se înmoaie și se rumenesc ușor.',
+                    'Bate ouăle cu sare, piper și jumătate din brânză, apoi toarnă peste cartofi.',
+                    'Presară restul de brânză și gătește la foc mic acoperit până se încheagă ouăle.'
+                ]
+            },
+            {
+                id: 'starter-mediterranean-tomato-chickpea-bowl',
+                title: 'Mediterranean Tomato & Chickpea Bowl',
+                titleRo: 'Bol mediteranean cu roșii și năut',
+                source: 'Starter Cookbook',
+                cookTime: '15 mins',
+                foodType: 'salad',
+                diets: ['vegetarian', 'vegan', 'gluten-free'],
+                summary: 'Fresh, zesty bowl with ripe tomatoes, chickpeas, cucumber, and olive-lemon dressing.',
+                summaryRo: 'Bol proaspăt cu roșii, năut, castravete și dressing cu ulei de măsline și lămâie.',
+                ingredients: ['1 can chickpeas, drained and rinsed', '3 ripe tomatoes, diced', '1/2 cucumber, diced', '2 tbsp olive oil', '1 tbsp lemon juice', 'Salt, pepper, dried oregano'],
+                ingredientsRo: ['1 conservă năut scurs și clătit', '3 roșii coapte cuburi', '1/2 castravete cuburi', '2 linguri ulei de măsline', '1 lingură zeamă de lămâie', 'Sare, piper, oregano uscat'],
+                steps: [
+                    'Combine chickpeas, diced tomatoes, and diced cucumber in a mixing bowl.',
+                    'Whisk olive oil, lemon juice, salt, pepper, and oregano into a quick dressing.',
+                    'Toss everything together and serve immediately.'
+                ],
+                stepsRo: [
+                    'Combină năutul, roșiile cuburi și castravetele într-un bol.',
+                    'Amestecă uleiul de măsline, zeama de lămâie, sare, piper și oregano.',
+                    'Amestecă totul și servește imediat.'
+                ]
+            }
+        ];
+
+        function localizeRecipe(recipe) {
+            if (currentLang !== 'ro') return recipe;
+
+            const translatePhrase = (text) => {
+                if (!text) return '';
+                return String(text)
+                    .replace(/\bInternational\b/gi, 'Internațional')
+                    .replace(/\bGlobal\b/gi, 'Internațional')
+                    .replace(/\bdish\b/gi, 'preparat')
+                    .replace(/\brecipe\b/gi, 'rețetă')
+                    .replace(/\bPrep\b/gi, 'Pregătire')
+                    .replace(/\bCook\b/gi, 'Gătire')
+                    .replace(/\bservings?\b/gi, 'porții')
+                    .replace(/\bmins?\b/gi, 'min')
+                    .replace(/\bhrs?\b/gi, 'ore')
+                    .replace(/\bFollow standard preparation for this dish\.?/gi, 'Urmează modul standard de preparare pentru acest preparat.')
+                    .replace(/\bPrepare according to package or kitchen preference and serve with your chosen toppings\.?/gi, 'Prepară conform instrucțiunilor de pe ambalaj sau preferințelor și servește cu toppingurile alese.');
+            };
+
+            const localizedSteps = Array.isArray(recipe.stepsRo)
+                ? recipe.stepsRo
+                : (Array.isArray(recipe.steps) ? recipe.steps.map(translatePhrase) : []);
+
+            return {
+                ...recipe,
+                title: recipe.titleRo || recipe.title,
+                summary: recipe.summaryRo || translatePhrase(recipe.summary),
+                cookTime: recipe.cookTimeRo || translatePhrase(recipe.cookTime),
+                servings: recipe.servingsRo || translatePhrase(recipe.servings),
+                ingredients: recipe.ingredientsRo || (Array.isArray(recipe.ingredients) ? recipe.ingredients.map(translatePhrase) : []),
+                steps: localizedSteps
+            };
+        }
+
+        let selectedIngredients = ['chicken', 'tomato'];
+        let selectedToppings = [];
+        let currentRecipes = [...STARTER_RECIPES];
+
+        function loadSavedRecipes() {
+            try {
+                return JSON.parse(localStorage.getItem('fridgechef_saved') || '[]');
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function persistSavedRecipes(list) {
+            try {
+                localStorage.setItem('fridgechef_saved', JSON.stringify(list));
+            } catch (e) {
+                // Ignore storage errors in restricted/private iOS browsing modes
+            }
+        }
+
+        let savedRecipes = loadSavedRecipes();
+        let activeModalRecipe = null;
+        let currentPage = 1;
+        let recipesPerPage = 6;
+
+        // --- DOM Elements ---
+        const ingredientInput = document.getElementById('ingredientInput');
+        const addIngredientBtn = document.getElementById('addIngredientBtn');
+        const dishSearchInput = document.getElementById('dishSearchInput');
+        const searchDishBtn = document.getElementById('searchDishBtn');
+        const clearIngredientsBtn = document.getElementById('clearIngredientsBtn');
+        const clearToppingsBtn = document.getElementById('clearToppingsBtn');
+        const selectedIngredientsEl = document.getElementById('selectedIngredients');
+        const quickPicksEl = document.getElementById('quickPicks');
+        const toppingsListEl = document.getElementById('toppingsList');
+        const dietSelectEl = document.getElementById('dietSelect');
+        const foodTypeSelectEl = document.getElementById('foodTypeSelect');
+        const rerollStartersBtn = document.getElementById('rerollStartersBtn');
+        const findRecipesBtn = document.getElementById('findRecipesBtn');
+        const statusBannerEl = document.getElementById('statusBanner');
+        const resultsHeadingEl = document.getElementById('resultsHeading');
+        const resultsCountEl = document.getElementById('resultsCount');
+        const perPageSelectEl = document.getElementById('perPageSelect');
+        const perPageLabelEl = document.getElementById('perPageLabel');
+        const recipesGridEl = document.getElementById('recipesGrid');
+        const paginationBarEl = document.getElementById('paginationBar');
+        const savedBtn = document.getElementById('savedBtn');
+        const savedCountEl = document.getElementById('savedCount');
+
+        const recipeModal = document.getElementById('recipeModal');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const doneModalBtn = document.getElementById('doneModalBtn');
+        const modalTime = document.getElementById('modalTime');
+        const modalDifficulty = document.getElementById('modalDifficulty');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalSummary = document.getElementById('modalSummary');
+        const modalToppingsBox = document.getElementById('modalToppingsBox');
+        const modalYouHaveList = document.getElementById('modalYouHaveList');
+        const modalMissingList = document.getElementById('modalMissingList');
+        const modalSteps = document.getElementById('modalSteps');
+        const toggleSaveModalBtn = document.getElementById('toggleSaveModalBtn');
+        const saveModalLabel = document.getElementById('saveModalLabel');
+
+        const savedModal = document.getElementById('savedModal');
+        const closeSavedModalBtn = document.getElementById('closeSavedModalBtn');
+        const savedRecipesList = document.getElementById('savedRecipesList');
+
+        const langEnBtn = document.getElementById('langEnBtn');
+        const langRoBtn = document.getElementById('langRoBtn');
+        const appSubtitleEl = document.getElementById('appSubtitle');
+        const savedLabelEl = document.getElementById('savedLabel');
+        const fridgeHeadingEl = document.getElementById('fridgeHeading');
+        const fridgeSubheadingEl = document.getElementById('fridgeSubheading');
+        const selectedIngLabelEl = document.getElementById('selectedIngLabel');
+        const quickPicksLabelEl = document.getElementById('quickPicksLabel');
+        const toppingsLabelEl = document.getElementById('toppingsLabel');
+        const rerollLabelEl = document.getElementById('rerollLabel');
+        const findRecipesLabelEl = document.getElementById('findRecipesLabel');
+        const modalYouHaveLabelEl = document.getElementById('modalYouHaveLabel');
+        const modalMissingLabelEl = document.getElementById('modalMissingLabel');
+        const modalStepsLabelEl = document.getElementById('modalStepsLabel');
+        const savedModalTitleEl = document.getElementById('savedModalTitle');
+
+        function applyLanguageUI() {
+            document.documentElement.lang = currentLang;
+            if (currentLang === 'ro') {
+                langRoBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500 text-white transition-colors';
+                langEnBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition-colors';
+            } else {
+                langEnBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500 text-white transition-colors';
+                langRoBtn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 transition-colors';
+            }
+
+            resultsHeadingEl.textContent = t('resultsHeading');
+            appSubtitleEl.textContent = t('subtitle');
+            savedLabelEl.textContent = t('saved');
+            fridgeHeadingEl.textContent = t('fridgeHeading');
+            fridgeSubheadingEl.textContent = t('fridgeSubheading');
+            ingredientInput.placeholder = t('ingredientPlaceholder');
+            addIngredientBtn.textContent = t('addBtn');
+            selectedIngLabelEl.textContent = t('selectedIngredients');
+            clearIngredientsBtn.textContent = t('clearAll');
+            quickPicksLabelEl.textContent = t('quickPicks');
+            toppingsLabelEl.textContent = t('toppingsLabel');
+            clearToppingsBtn.textContent = t('resetExtras');
+            rerollLabelEl.textContent = t('rerollStarters');
+            findRecipesLabelEl.textContent = t('findRecipes');
+            dishSearchInput.placeholder = t('dishPlaceholder');
+            searchDishBtn.textContent = t('searchBtn');
+            if (perPageLabelEl) perPageLabelEl.textContent = t('perPageLabel');
+            modalYouHaveLabelEl.textContent = t('youHave');
+            modalMissingLabelEl.textContent = t('missing');
+            modalStepsLabelEl.textContent = t('stepsLabel');
+            doneModalBtn.textContent = t('doneBtn');
+            savedModalTitleEl.textContent = t('savedModalTitle');
+
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (key) el.textContent = t(key);
+            });
+
+            renderSelectedIngredients();
+            renderQuickPicks();
+            renderToppings();
+            renderRecipes(currentRecipes);
+            updateModalSaveButton();
+            if (!savedModal.classList.contains('hidden')) {
+                renderSavedModalList();
+            }
+        }
+
+        function showBanner(message, type = 'info') {
+            statusBannerEl.classList.remove('hidden', 'bg-emerald-500/10', 'border-emerald-500/30', 'text-emerald-700', 'dark:text-emerald-300', 'bg-amber-500/10', 'border-amber-500/30', 'text-amber-700', 'dark:text-amber-300');
+            if (type === 'warn') {
+                statusBannerEl.classList.add('bg-amber-500/10', 'border-amber-500/30', 'text-amber-700', 'dark:text-amber-300');
+            } else {
+                statusBannerEl.classList.add('bg-emerald-500/10', 'border-emerald-500/30', 'text-emerald-700', 'dark:text-emerald-300');
+            }
+            statusBannerEl.textContent = message;
+        }
+
+        function hideBanner() {
+            statusBannerEl.classList.add('hidden');
+        }
+
+        function addIngredient(rawName) {
+            const cleaned = normalizeText(rawName);
+            if (!cleaned) return;
+            if (!selectedIngredients.includes(cleaned)) {
+                selectedIngredients.push(cleaned);
+                renderSelectedIngredients();
+                renderQuickPicks();
+            }
+        }
+
+        function removeIngredient(name) {
+            selectedIngredients = selectedIngredients.filter(item => item !== name);
+            renderSelectedIngredients();
+            renderQuickPicks();
+        }
+
+        function renderSelectedIngredients() {
+            selectedIngredientsEl.innerHTML = '';
+            if (selectedIngredients.length === 0) {
+                selectedIngredientsEl.innerHTML = `<span class="text-xs text-slate-400 italic">${t('noIngredients')}</span>`;
+                return;
+            }
+            selectedIngredients.forEach(item => {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-rose-500/15 hover:text-rose-600 transition-colors';
+                chip.innerHTML = `<span>${item}</span><span aria-hidden="true">&times;</span>`;
+                chip.addEventListener('click', () => removeIngredient(item));
+                selectedIngredientsEl.appendChild(chip);
+            });
+        }
+
+        function renderQuickPicks() {
+            quickPicksEl.innerHTML = '';
+            QUICK_PICKS.forEach(item => {
+                const displayText = currentLang === 'ro' ? item.ro : item.en;
+                const norm = normalizeText(displayText);
+                const active = selectedIngredients.includes(norm) || selectedIngredients.includes(normalizeText(item.en)) || selectedIngredients.includes(normalizeText(item.ro));
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = active
+                    ? 'px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500 text-white transition-colors'
+                    : 'px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors';
+                btn.textContent = displayText;
+                btn.addEventListener('click', () => {
+                    if (active) {
+                        selectedIngredients = selectedIngredients.filter(x => x !== norm && x !== normalizeText(item.en) && x !== normalizeText(item.ro));
+                        renderSelectedIngredients();
+                        renderQuickPicks();
+                    } else {
+                        addIngredient(norm);
+                    }
+                });
+                quickPicksEl.appendChild(btn);
+            });
+        }
+
+        function renderToppings() {
+            toppingsListEl.innerHTML = '';
+            TOPPING_OPTIONS.forEach(top => {
+                const active = selectedToppings.includes(top.id);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = active
+                    ? 'px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-600 text-white shadow-sm transition-colors'
+                    : 'px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors';
+                btn.textContent = getToppingLabel(top);
+                btn.addEventListener('click', () => {
+                    if (active) {
+                        selectedToppings = selectedToppings.filter(id => id !== top.id);
+                    } else {
+                        selectedToppings.push(top.id);
+                    }
+                    renderToppings();
+                    currentPage = 1;
+                    renderRecipes(currentRecipes);
+                });
+                toppingsListEl.appendChild(btn);
+            });
+        }
+
+        function getActiveToppingObjects() {
+            return TOPPING_OPTIONS.filter(t => selectedToppings.includes(t.id));
+        }
+
+        /**
+         * Returns a copy of a recipe tailored with current language and selected toppings/herbs.
+         */
+        function applyToppingsToRecipe(recipe) {
+            const localized = localizeRecipe(recipe);
+            const activeTops = getActiveToppingObjects();
+            if (!activeTops.length) {
+                return { ...localized, appliedToppings: [] };
+            }
+            const baseIngredients = Array.isArray(localized.ingredients) ? [...localized.ingredients] : [];
+            const baseSteps = Array.isArray(localized.steps) ? [...localized.steps] : [];
+
+            activeTops.forEach(top => {
+                const label = getToppingLabel(top);
+                const alreadyMentioned = baseIngredients.some(ing => normalizeText(ing).includes(normalizeText(label)));
+                if (!alreadyMentioned) {
+                    baseIngredients.push(getToppingIngredient(top));
+                }
+                baseSteps.push(getToppingStep(top));
+            });
+
+            return {
+                ...localized,
+                ingredients: baseIngredients,
+                steps: baseSteps,
+                appliedToppings: activeTops.map(t => getToppingLabel(t))
+            };
+        }
+
+        function inferFoodType(title, summary = '') {
+            const text = normalizeText(`${title} ${summary}`);
+            if (text.includes('supa') || text.includes('ciorba') || text.includes('bors') || text.includes('soup') || text.includes('broth')) return 'soup';
+            if (text.includes('pasta') || text.includes('spaghetti') || text.includes('noodle') || text.includes('macaroni') || text.includes('penne')) return 'pasta';
+            if (text.includes('papanasi') || text.includes('cake') || text.includes('cookie') || text.includes('dessert') || text.includes('pie') || text.includes('sweet') || text.includes('doughnut')) return 'dessert';
+            if (text.includes('mamaliga') || text.includes('omelet') || text.includes('pancake') || text.includes('breakfast') || text.includes('egg')) return 'breakfast';
+            if (text.includes('salad') || text.includes('bowl')) return 'salad';
+            if (text.includes('snack') || text.includes('fries') || text.includes('toast') || text.includes('dip')) return 'snack';
+            return 'stew';
+        }
+
+        function estimateCookTime(recipe) {
+            if (recipe && recipe.cookTime) return recipe.cookTime;
+            const foodType = recipe?.foodType || inferFoodType(recipe?.title || '', recipe?.summary || '');
+            if (foodType === 'soup') return '45 mins';
+            if (foodType === 'stew') return '50 mins';
+            if (foodType === 'pasta') return '25 mins';
+            if (foodType === 'breakfast') return '20 mins';
+            if (foodType === 'salad' || foodType === 'snack') return '15 mins';
+            if (foodType === 'dessert') return '35 mins';
+            return '30 mins';
+        }
+
+        function estimateDifficulty(recipe) {
+            if (recipe && recipe.difficulty) return recipe.difficulty;
+            const stepsCount = Array.isArray(recipe?.steps) ? recipe.steps.length : 3;
+            const timeText = normalizeText(estimateCookTime(recipe));
+            if (timeText.includes('hr') || stepsCount >= 5) return 'Medium';
+            if (stepsCount <= 3 && !timeText.includes('hr')) return 'Easy';
+            return 'Easy';
+        }
+
+        function getRecipeServings(recipe) {
+            if (recipe && recipe.servings) return recipe.servings;
+            const foodType = recipe?.foodType || inferFoodType(recipe?.title || '', recipe?.summary || '');
+            if (foodType === 'soup' || foodType === 'stew') return t('defaultServingsMain');
+            if (foodType === 'dessert') return t('defaultServingsDessert');
+            return t('defaultServingsRegular');
+        }
+
+        function matchesFilters(recipe) {
+            const diet = dietSelectEl.value;
+            const foodType = foodTypeSelectEl.value;
+
+            if (diet && diet !== 'any') {
+                const diets = Array.isArray(recipe.diets) ? recipe.diets.map(d => normalizeText(d)) : [];
+                if (!diets.includes(normalizeText(diet))) return false;
+            }
+
+            if (foodType && foodType !== 'all') {
+                const type = recipe.foodType || inferFoodType(recipe.title, recipe.summary);
+                if (type !== foodType) return false;
+            }
+
+            return true;
+        }
+
+        function renderRecipes(recipes) {
+            const customized = recipes.map(applyToppingsToRecipe).filter(matchesFilters);
+            const totalPages = Math.max(1, Math.ceil(customized.length / recipesPerPage));
+            if (currentPage > totalPages) currentPage = 1;
+
+            const startIdx = (currentPage - 1) * recipesPerPage;
+            const pageItems = customized.slice(startIdx, startIdx + recipesPerPage);
+
+            const countWord = customized.length === 1 ? t('recipeWord') : t('recipesWord');
+            resultsCountEl.textContent = `${customized.length} ${countWord}`;
+            recipesGridEl.innerHTML = '';
+
+            if (pageItems.length === 0) {
+                recipesGridEl.innerHTML = `
+                    <div class="col-span-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 text-center space-y-2">
+                        <p class="font-semibold">${t('noFilterMatch')}</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">${t('tryClearFilters')}</p>
+                    </div>
+                `;
+                paginationBarEl.innerHTML = '';
+                return;
+            }
+
+            pageItems.forEach(recipe => {
+                const card = document.createElement('article');
+                card.className = 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between gap-4';
+
+                const cookTimeLabel = estimateCookTime(recipe);
+                const servingsLabel = getRecipeServings(recipe);
+                const toppingsBadge = recipe.appliedToppings && recipe.appliedToppings.length
+                    ? `<p class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">+ ${recipe.appliedToppings.join(', ')}</p>`
+                    : '';
+
+                card.innerHTML = `
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">${recipe.source || 'Recipe'}</span>
+                            <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">${recipe.foodType || inferFoodType(recipe.title, recipe.summary)}</span>
+                        </div>
+                        <h4 class="text-base font-bold leading-snug">${recipe.title}</h4>
+                        <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">⏱ ${cookTimeLabel} • 🍽 ${servingsLabel}</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-3">${recipe.summary || ''}</p>
+                        ${toppingsBadge}
+                    </div>
+                    <button type="button" class="w-full py-2 px-3 rounded-xl bg-slate-100 hover:bg-emerald-500 hover:text-white dark:bg-slate-800 dark:hover:bg-emerald-500 text-xs font-semibold transition-colors">
+                        ${t('viewRecipe')}
+                    </button>
+                `;
+
+                card.querySelector('button').addEventListener('click', () => openRecipeModal(recipe));
+                recipesGridEl.appendChild(card);
+            });
+
+            renderPagination(totalPages);
+        }
+
+        function renderPagination(totalPages) {
+            paginationBarEl.innerHTML = '';
+            if (totalPages <= 1) return;
+
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = i === currentPage
+                    ? 'w-9 h-9 rounded-xl bg-emerald-500 text-white text-xs font-bold'
+                    : 'w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold hover:bg-slate-100 dark:hover:bg-slate-800';
+                btn.textContent = i;
+                btn.addEventListener('click', () => {
+                    currentPage = i;
+                    renderRecipes(currentRecipes);
+                });
+                paginationBarEl.appendChild(btn);
+            }
+        }
+
+        function openRecipeModal(recipe) {
+            const customized = applyToppingsToRecipe(recipe);
+            activeModalRecipe = customized;
+
+            modalTime.textContent = estimateCookTime(customized);
+            modalDifficulty.textContent = estimateDifficulty(customized);
+            modalTitle.textContent = customized.title;
+            modalSummary.textContent = customized.summary || '';
+
+            if (customized.appliedToppings && customized.appliedToppings.length) {
+                modalToppingsBox.classList.remove('hidden');
+                modalToppingsBox.innerHTML = `<strong>${t('appliedToppings')}</strong> ${customized.appliedToppings.join(', ')}`;
+            } else {
+                modalToppingsBox.classList.add('hidden');
+                modalToppingsBox.innerHTML = '';
+            }
+
+            const activeFridgeItems = [
+                ...selectedIngredients,
+                ...getActiveToppingObjects().flatMap(top => [top.labelEn, top.labelRo])
+            ].map(normalizeText).filter(Boolean);
+
+            const expandedIngredients = (customized.ingredients || [])
+                .flatMap(entry => String(entry || '').split(','))
+                .map(item => item.replace(/\.$/, '').trim())
+                .filter(Boolean);
+
+            const youHave = [];
+            const missing = [];
+
+            expandedIngredients.forEach(ing => {
+                const normIng = normalizeText(ing);
+                const matchesFridge = activeFridgeItems.some(item => normIng.includes(item));
+                if (matchesFridge) {
+                    youHave.push(ing);
+                } else {
+                    missing.push(ing);
+                }
+            });
+
+            modalYouHaveList.innerHTML = '';
+            if (youHave.length === 0) {
+                modalYouHaveList.innerHTML = `<li class="flex items-start gap-2 text-slate-400 italic"><span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400/60 shrink-0"></span><span>${t('noMatchIng')}</span></li>`;
+            } else {
+                youHave.forEach(ing => {
+                    const li = document.createElement('li');
+                    li.className = 'flex items-start gap-2';
+                    li.innerHTML = `<span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span><span>${ing}</span>`;
+                    modalYouHaveList.appendChild(li);
+                });
+            }
+
+            modalMissingList.innerHTML = '';
+            if (missing.length === 0) {
+                modalMissingList.innerHTML = `<li class="flex items-start gap-2 text-slate-400 italic"><span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-400/60 shrink-0"></span><span>${t('allIncluded')}</span></li>`;
+            } else {
+                missing.forEach(ing => {
+                    const li = document.createElement('li');
+                    li.className = 'flex items-start gap-2';
+                    li.innerHTML = `<span class="mt-1.5 w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"></span><span>${ing}</span>`;
+                    modalMissingList.appendChild(li);
+                });
+            }
+
+            modalSteps.innerHTML = '';
+            (customized.steps || []).forEach((step, index) => {
+                const li = document.createElement('li');
+                li.className = 'flex items-start gap-3.5';
+                li.innerHTML = `
+                    <span class="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">${index + 1}</span>
+                    <span class="text-sm text-slate-200/95 leading-relaxed">${step}</span>
+                `;
+                modalSteps.appendChild(li);
+            });
+
+            updateModalSaveButton();
+            recipeModal.classList.remove('hidden');
+            recipeModal.classList.add('flex');
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+            }
+        }
+
+        function closeRecipeModal() {
+            recipeModal.classList.add('hidden');
+            recipeModal.classList.remove('flex');
+            activeModalRecipe = null;
+        }
+
+        function updateModalSaveButton() {
+            if (!activeModalRecipe) return;
+            const exists = savedRecipes.some(r => r.title === activeModalRecipe.title || (r.titleRo && r.titleRo === activeModalRecipe.title));
+            saveModalLabel.textContent = exists ? t('savedStatus') : t('saveRecipe');
+        }
+
+        function updateSavedCount() {
+            savedCountEl.textContent = savedRecipes.length;
+            persistSavedRecipes(savedRecipes);
+        }
+
+        function renderSavedModalList() {
+            savedRecipesList.innerHTML = '';
+            if (savedRecipes.length === 0) {
+                savedRecipesList.innerHTML = `<p class="text-sm text-slate-500 dark:text-slate-400">${t('noSavedRecipes')}</p>`;
+                return;
+            }
+            savedRecipes.forEach((rec, idx) => {
+                const displayRec = localizeRecipe(rec);
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800';
+                row.innerHTML = `
+                    <div>
+                        <p class="text-sm font-semibold">${displayRec.title}</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">${displayRec.source || t('savedStatus')}</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" class="view-saved px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">${t('openBtn')}</button>
+                        <button type="button" class="del-saved px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-semibold">${t('removeBtn')}</button>
+                    </div>
+                `;
+                row.querySelector('.view-saved').addEventListener('click', () => {
+                    savedModal.classList.add('hidden');
+                    savedModal.classList.remove('flex');
+                    openRecipeModal(displayRec);
+                });
+                row.querySelector('.del-saved').addEventListener('click', () => {
+                    savedRecipes.splice(idx, 1);
+                    updateSavedCount();
+                    renderSavedModalList();
+                });
+                savedRecipesList.appendChild(row);
+            });
+        }
+
+        async function safeFetchJson(url) {
+            try {
+                const res = await fetch(url);
+                if (!res.ok) return null;
+                return await res.json();
+            } catch (err) {
+                return null;
+            }
+        }
+
+        function searchLocalStarterRecipes(terms) {
+            const normTerms = terms.map(normalizeText).filter(Boolean);
+            if (!normTerms.length) return [...STARTER_RECIPES];
+
+            return STARTER_RECIPES.filter(rec => {
+                const haystack = normalizeText(`${rec.title} ${rec.summary} ${(rec.ingredients || []).join(' ')}`);
+                return normTerms.some(term => haystack.includes(term));
+            });
+        }
+
+        async function searchByIngredients(ingredients) {
+            const results = [];
+            const seenTitles = new Set();
+
+            const addUnique = (item) => {
+                const key = normalizeText(item.title);
+                if (!key || seenTitles.has(key)) return;
+                seenTitles.add(key);
+                results.push(item);
+            };
+
+            // 1. Local Starter & Romanian Cookbook
+            searchLocalStarterRecipes(ingredients).forEach(addUnique);
+
+            // 2. TheMealDB (by primary ingredient)
+            const primaryIng = encodeURIComponent(ingredients[0] || 'chicken');
+            const mealDbFilter = await safeFetchJson(`https://www.themealdb.com/api/json/v1/1/filter.php?i=${primaryIng}`);
+            if (mealDbFilter && Array.isArray(mealDbFilter.meals)) {
+                for (const m of mealDbFilter.meals.slice(0, 6)) {
+                    const detail = await safeFetchJson(`https://www.themealdb.com/api/json/v1/1/lookup.php?i=${m.idMeal}`);
+                    const meal = detail?.meals?.[0];
+                    if (meal) {
+                        const ings = [];
+                        for (let i = 1; i <= 20; i++) {
+                            const ing = meal[`strIngredient${i}`];
+                            const meas = meal[`strMeasure${i}`];
+                            if (ing && ing.trim()) ings.push(`${meas ? meas.trim() + ' ' : ''}${ing.trim()}`);
+                        }
+                        const steps = (meal.strInstructions || '')
+                            .split(/\r?\n/)
+                            .map(s => s.trim())
+                            .filter(Boolean);
+                        addUnique({
+                            id: `mealdb-${meal.idMeal}`,
+                            title: meal.strMeal,
+                            source: 'TheMealDB',
+                            cookTime: estimateCookTime({ title: meal.strMeal, summary: meal.strCategory || '' }),
+                            foodType: inferFoodType(meal.strMeal, meal.strCategory || ''),
+                            diets: [],
+                            summary: `${meal.strArea || 'International'} ${meal.strCategory || 'dish'}.`,
+                            ingredients: ings,
+                            steps: steps.length ? steps : ['Follow standard preparation for this dish.']
+                        });
+                    }
+                }
+            }
+
+            // 3. DummyJSON Recipes
+            const dummyData = await safeFetchJson(`https://dummyjson.com/recipes/search?q=${encodeURIComponent(ingredients[0] || '')}`);
+            if (dummyData && Array.isArray(dummyData.recipes)) {
+                dummyData.recipes.slice(0, 6).forEach(r => {
+                    const totalMins = (r.prepTimeMinutes || 0) + (r.cookTimeMinutes || 0);
+                    addUnique({
+                        id: `dummy-${r.id}`,
+                        title: r.name,
+                        source: 'DummyJSON',
+                        cookTime: totalMins > 0 ? `${totalMins} mins` : estimateCookTime({ title: r.name }),
+                        servings: r.servings ? `${r.servings} servings` : undefined,
+                        foodType: inferFoodType(r.name, (r.mealType || []).join(' ')),
+                        diets: [],
+                        summary: `${r.cuisine || 'Global'} recipe • Prep ${r.prepTimeMinutes || 15}m, Cook ${r.cookTimeMinutes || 20}m.`,
+                        ingredients: r.ingredients || [],
+                        steps: r.instructions || []
+                    });
+                });
+            }
+
+            // 4. Open Food Facts
+            const offData = await safeFetchJson(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(ingredients[0] || '')}&search_simple=1&action=process&json=1&page_size=5`);
+            if (offData && Array.isArray(offData.products)) {
+                offData.products.forEach((p, idx) => {
+                    const title = p.product_name || p.product_name_en;
+                    if (!title) return;
+                    addUnique({
+                        id: `off-${p.code || idx}`,
+                        title,
+                        source: 'Open Food Facts',
+                        cookTime: estimateCookTime({ title, summary: p.categories || '' }),
+                        foodType: inferFoodType(title, p.categories || ''),
+                        diets: [],
+                        summary: p.categories ? `Food item: ${p.categories.split(',').slice(0, 2).join(', ')}.` : 'Open Food Facts food entry.',
+                        ingredients: p.ingredients_text ? [p.ingredients_text] : [ingredients[0] || 'Main ingredient'],
+                        steps: ['Prepare according to package or kitchen preference and serve with your chosen toppings.']
+                    });
+                });
+            }
+
+            return results;
+        }
+
+        async function searchRecipesByName(query) {
+            const normalizedQuery = normalizeText(query);
+            const results = [];
+            const seenTitles = new Set();
+
+            const addUnique = (item) => {
+                const key = normalizeText(item.title);
+                if (!key || seenTitles.has(key)) return;
+                seenTitles.add(key);
+                results.push(item);
+            };
+
+            // 1. Local Starter & Romanian Cookbook (diacritic-insensitive)
+            STARTER_RECIPES.filter(rec => {
+                const normTitle = normalizeText(rec.title);
+                const normSummary = normalizeText(rec.summary);
+                return normTitle.includes(normalizedQuery) || normSummary.includes(normalizedQuery);
+            }).forEach(addUnique);
+
+            // 2. TheMealDB by name
+            const mealDbRes = await safeFetchJson(`https://www.themealdb.com/api/json/v1/1/search.php?s=${encodeURIComponent(normalizedQuery)}`);
+            if (mealDbRes && Array.isArray(mealDbRes.meals)) {
+                mealDbRes.meals.forEach(meal => {
+                    const ings = [];
+                    for (let i = 1; i <= 20; i++) {
+                        const ing = meal[`strIngredient${i}`];
+                        const meas = meal[`strMeasure${i}`];
+                        if (ing && ing.trim()) ings.push(`${meas ? meas.trim() + ' ' : ''}${ing.trim()}`);
+                    }
+                    const steps = (meal.strInstructions || '')
+                        .split(/\r?\n/)
+                        .map(s => s.trim())
+                        .filter(Boolean);
+                    addUnique({
+                        id: `mealdb-${meal.idMeal}`,
+                        title: meal.strMeal,
+                        source: 'TheMealDB',
+                        cookTime: estimateCookTime({ title: meal.strMeal, summary: meal.strCategory || '' }),
+                        foodType: inferFoodType(meal.strMeal, meal.strCategory || ''),
+                        diets: [],
+                        summary: `${meal.strArea || 'International'} ${meal.strCategory || 'dish'}.`,
+                        ingredients: ings,
+                        steps: steps.length ? steps : ['Follow standard preparation for this dish.']
+                    });
+                });
+            }
+
+            // 3. DummyJSON by name
+            const dummyRes = await safeFetchJson(`https://dummyjson.com/recipes/search?q=${encodeURIComponent(normalizedQuery)}`);
+            if (dummyRes && Array.isArray(dummyRes.recipes)) {
+                dummyRes.recipes.forEach(r => {
+                    const totalMins = (r.prepTimeMinutes || 0) + (r.cookTimeMinutes || 0);
+                    addUnique({
+                        id: `dummy-${r.id}`,
+                        title: r.name,
+                        source: 'DummyJSON',
+                        cookTime: totalMins > 0 ? `${totalMins} mins` : estimateCookTime({ title: r.name }),
+                        servings: r.servings ? `${r.servings} servings` : undefined,
+                        foodType: inferFoodType(r.name, (r.mealType || []).join(' ')),
+                        diets: [],
+                        summary: `${r.cuisine || 'Global'} recipe • Prep ${r.prepTimeMinutes || 15}m, Cook ${r.cookTimeMinutes || 20}m.`,
+                        ingredients: r.ingredients || [],
+                        steps: r.instructions || []
+                    });
+                });
+            }
+
+            // 4. Open Food Facts by name
+            const offRes = await safeFetchJson(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(normalizedQuery)}&search_simple=1&action=process&json=1&page_size=5`);
+            if (offRes && Array.isArray(offRes.products)) {
+                offRes.products.forEach((p, idx) => {
+                    const title = p.product_name || p.product_name_en;
+                    if (!title) return;
+                    addUnique({
+                        id: `off-${p.code || idx}`,
+                        title,
+                        source: 'Open Food Facts',
+                        cookTime: estimateCookTime({ title, summary: p.categories || '' }),
+                        foodType: inferFoodType(title, p.categories || ''),
+                        diets: [],
+                        summary: p.categories ? `Food item: ${p.categories.split(',').slice(0, 2).join(', ')}.` : 'Open Food Facts food entry.',
+                        ingredients: p.ingredients_text ? [p.ingredients_text] : [query],
+                        steps: ['Prepare according to package or kitchen preference and serve with your chosen toppings.']
+                    });
+                });
+            }
+
+            return results;
+        }
+
+        // --- Event Listeners ---
+        addIngredientBtn.addEventListener('click', () => {
+            addIngredient(ingredientInput.value);
+            ingredientInput.value = '';
+            ingredientInput.focus();
+        });
+
+        ingredientInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                addIngredient(ingredientInput.value);
+                ingredientInput.value = '';
+            }
+        });
+
+        clearIngredientsBtn.addEventListener('click', () => {
+            selectedIngredients = [];
+            renderSelectedIngredients();
+            renderQuickPicks();
+        });
+
+        clearToppingsBtn.addEventListener('click', () => {
+            selectedToppings = [];
+            renderToppings();
+            renderRecipes(currentRecipes);
+        });
+
+        dietSelectEl.addEventListener('change', () => {
+            currentPage = 1;
+            renderRecipes(currentRecipes);
+        });
+
+        foodTypeSelectEl.addEventListener('change', () => {
+            currentPage = 1;
+            renderRecipes(currentRecipes);
+        });
+
+        perPageSelectEl.addEventListener('change', () => {
+            const parsed = parseInt(perPageSelectEl.value, 10);
+            recipesPerPage = Number.isFinite(parsed) && parsed > 0 ? parsed : 6;
+            currentPage = 1;
+            renderRecipes(currentRecipes);
+        });
+
+        rerollStartersBtn.addEventListener('click', () => {
+            hideBanner();
+            const shuffled = [...STARTER_RECIPES].sort(() => Math.random() - 0.5);
+            currentRecipes = shuffled;
+            currentPage = 1;
+            resultsHeadingEl.textContent = t('shuffledHeading');
+            renderRecipes(currentRecipes);
+        });
+
+        findRecipesBtn.addEventListener('click', async () => {
+            if (selectedIngredients.length === 0) {
+                showBanner(t('needIngredientBanner'), 'warn');
+                return;
+            }
+            hideBanner();
+            resultsHeadingEl.textContent = `${t('recipesForPrefix')} ${selectedIngredients.join(', ')}`;
+            recipesGridEl.innerHTML = `<div class="col-span-full text-center py-8 text-sm text-slate-500">${t('searchingSources')}</div>`;
+            const found = await searchByIngredients(selectedIngredients);
+            currentRecipes = found.length ? found : [...STARTER_RECIPES];
+            if (!found.length) {
+                showBanner(t('noExternalMatch'), 'warn');
+            }
+            currentPage = 1;
+            renderRecipes(currentRecipes);
+        });
+
+        async function handleDishSearch() {
+            const q = dishSearchInput.value.trim();
+            if (!q) {
+                showBanner(t('emptyDishQuery'), 'warn');
+                return;
+            }
+            hideBanner();
+            resultsHeadingEl.textContent = `${t('searchResultsFor')} "${q}"`;
+            recipesGridEl.innerHTML = `<div class="col-span-full text-center py-8 text-sm text-slate-500">${t('searchingDishes')}</div>`;
+            const found = await searchRecipesByName(q);
+            currentRecipes = found;
+            currentPage = 1;
+            if (!found.length) {
+                showBanner(`"${q}" — ${t('noDishMatch')}`, 'warn');
+            }
+            renderRecipes(currentRecipes);
+        }
+
+        langEnBtn.addEventListener('click', () => {
+            currentLang = 'en';
+            applyLanguageUI();
+        });
+
+        langRoBtn.addEventListener('click', () => {
+            currentLang = 'ro';
+            applyLanguageUI();
+        });
+
+        searchDishBtn.addEventListener('click', handleDishSearch);
+        dishSearchInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                handleDishSearch();
+            }
+        });
+
+        closeModalBtn.addEventListener('click', closeRecipeModal);
+        doneModalBtn.addEventListener('click', closeRecipeModal);
+        recipeModal.addEventListener('click', (e) => {
+            if (e.target === recipeModal) closeRecipeModal();
+        });
+
+        toggleSaveModalBtn.addEventListener('click', () => {
+            if (!activeModalRecipe) return;
+            const idx = savedRecipes.findIndex(r => r.title === activeModalRecipe.title);
+            if (idx >= 0) {
+                savedRecipes.splice(idx, 1);
+            } else {
+                savedRecipes.push(activeModalRecipe);
+            }
+            updateSavedCount();
+            updateModalSaveButton();
+        });
+
+        savedBtn.addEventListener('click', () => {
+            renderSavedModalList();
+            savedModal.classList.remove('hidden');
+            savedModal.classList.add('flex');
+        });
+
+        closeSavedModalBtn.addEventListener('click', () => {
+            savedModal.classList.add('hidden');
+            savedModal.classList.remove('flex');
+        });
+
+        savedModal.addEventListener('click', (e) => {
+            if (e.target === savedModal) {
+                savedModal.classList.add('hidden');
+                savedModal.classList.remove('flex');
+            }
+        });
+
+        // --- Init ---
+        applyLanguageUI();
+        updateSavedCount();
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+        }
+    </script>
+</body>
+</html>
